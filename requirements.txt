@@ -1,0 +1,12 @@
+customtkinter
+openai
+requests
+pyttsx3
+SpeechRecognition
+pyaudio
+pycountry
+beautifulsoup4
+lxml
+python-dotenv
+dateparser
+dateparser

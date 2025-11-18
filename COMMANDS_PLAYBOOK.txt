@@ -1,0 +1,95 @@
+NOVA COMMAND CHEAT SHEET (PLAIN TEXT)
+====================================
+
+What to say vs. what Nova usually replies. Swap the placeholders with your own words; Nova mainly looks for the intent keywords.
+
+1. Saved answers (FAQ)
+   - Trigger: "who built you"
+   - Reply: whatever text matches in data\kb.json
+   - Notes: exact string match only; edit kb.json to add more pairs.
+
+2. Jokes
+   - Trigger: "tell me a joke"
+   - Reply: A random dad joke
+   - Notes: pulls from icanhazdadjoke.com, falls back to a short list offline.
+
+3. Summaries
+   - Trigger: "summarize This is a long paragraph..."
+   - Reply: A short, first-sentence style summary
+   - Notes: If OPENAI key is set it asks GPT, otherwise it keeps only the first sentence you gave.
+
+4. Reminders
+   - Trigger: "remind me tomorrow at 6pm to call mom"
+   - Reply: "Reminder saved for 2025-11-19T12:30:00+00:00" (example)
+   - Notes: Uses dateparser when installed, stores items in data\reminders.json. Without a time you get "Reminder saved (no time detected)...".
+
+5. Timers
+   - Trigger: "set a timer for 10 minutes"
+   - Reply: "Set a timer for 10 minutes."
+   - Notes: Internally it schedules a reminder for now + duration.
+
+6. Add to-do
+   - Trigger: "add buy milk to my todo list"
+   - Reply: "Added to your to-do list."
+   - Notes: Deduplicates exact text (case-insensitive). Saved in data\todo.json.
+
+7. Show to-dos
+   - Trigger: "show my tasks"
+   - Reply: "Your tasks are: buy milk; pay rent"
+   - Notes: Reads last ten tasks; says "You have no tasks." if empty.
+
+8. Open apps
+   - Trigger: "open chrome"
+   - Reply: "Opened chrome"
+   - Notes: Sends Windows-key search; falls back to exe paths (Chrome, WhatsApp, Notepad, Calculator, VS Code, Spotify, Word, Excel, PowerPoint, Edge, File Explorer) or opens URLs. Tracks current app.
+
+9. New Notepad file
+   - Trigger: "open new notepad file"
+   - Reply: "New Notepad file opened"
+   - Notes: Direct launch shortcut.
+
+10. Write text in Notepad
+    - Trigger: "write hello world"
+    - Reply: "Written: hello world"
+    - Notes: Launches Notepad if needed, then types the text.
+
+11. Save text from Notepad
+    - Trigger: "save as meeting-notes"
+    - Reply: "Saved as meeting-notes.txt"
+    - Notes: Works only when Notepad is active. Adds .txt automatically.
+
+12. Close apps
+    - Trigger: "close chrome"
+    - Reply: "Closed chrome" or "chrome is not running"
+    - Notes: Uses taskkill with the matching executable name.
+
+13. Math (add / subtract / multiply / divide)
+    - Trigger: "add 12 and 8"
+    - Reply: "The result of addition is 20 - Displayed in calculator"
+    - Notes: Understands digits and spelled-out numbers, opens Calculator UI. Division by zero says "Cannot divide by zero".
+
+14. Current date
+    - Trigger: "what's the date"
+    - Reply: "Today is November 18, 2025"
+    - Notes: Uses the system clock.
+
+15. Current time
+    - Trigger: "what's the time"
+    - Reply: "The time is 03:42 PM"
+    - Notes: Uses the system clock.
+
+16. Weather
+    - Trigger: "what's the weather in Delhi"
+    - Reply: "Weather in Delhi: clear sky, 30 degrees Celsius"
+    - Notes: Calls OpenWeather. Needs a valid API key in config.py. Network failures reply with "Could not fetch weather data due to network issues."
+
+17. Fallback
+    - Trigger: anything else
+    - Reply: "Sorry, I didn't understand that command."
+    - Notes: Default when no handler matches.
+
+Helpful reminders:
+- Keywords like joke, summarize, remind, timer, open, close, write, save, time, date, weather are what Nova listens for.
+- Todos and reminders persist because they live inside the data folder.
+- Edit data\kb.json to teach new canned answers: add lines like "your question": "the reply".
+

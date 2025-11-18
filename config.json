@@ -1,0 +1,12 @@
+{
+  "openai_api_key": "",
+  "openweather_api_key": "",
+  "newsapi_key": "",
+  "default_voice_rate": 180,
+  "default_voice_volume": 0.9,
+  "wake_word_enabled": true,
+  "wake_word": "hey nova",
+  "memory_size": 10,
+  "theme": "dark",
+  "user_profile": {"name": "User", "greeting": "Good morning"}
+}
