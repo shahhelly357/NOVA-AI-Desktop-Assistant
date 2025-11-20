@@ -1,112 +1,232 @@
-# gui.py
-import tkinter as tk
-from tkinter import Canvas, Label, Button, Text, Scrollbar
+import customtkinter as ctk
+from tkinter import Canvas
+from PIL import Image, ImageDraw, ImageFont, ImageTk, ImageColor
 import math
-import webbrowser
-from pathlib import Path
 
+
+# ========== Helper: Create Gradient Text Image ==========
+def create_gradient_text(
+    text,
+    font_path="arialbd.ttf",
+    font_size=80,
+    gradient_colors=("#69b7ff", "#b16bff"),
+    padding=20
+):
+    try:
+        font = ImageFont.truetype(font_path, font_size)
+    except Exception:
+        font = ImageFont.load_default()
+
+    temp_img = Image.new("RGB", (10, 10))
+    draw = ImageDraw.Draw(temp_img)
+    bbox = draw.textbbox((0, 0), text, font=font)
+    text_width, text_height = bbox[2] - bbox[0], bbox[3] - bbox[1]
+
+    width = text_width + padding * 2
+    height = text_height + padding * 2
+
+    img = Image.new("RGBA", (width, height))
+    draw = ImageDraw.Draw(img)
+
+    # gradient
+    (r1, g1, b1) = ImageColor.getrgb(gradient_colors[0])
+    (r2, g2, b2) = ImageColor.getrgb(gradient_colors[1])
+
+    for y in range(height):
+        ratio = y / max(1, height - 1)
+        r = int(r1 + (r2 - r1) * ratio)
+        g = int(g1 + (g2 - g1) * ratio)
+        b = int(b1 + (b2 - b1) * ratio)
+        draw.line([(0, y), (width, y)], fill=(r, g, b))
+
+    mask = Image.new("L", (width, height))
+    mask_draw = ImageDraw.Draw(mask)
+    mask_draw.text((padding, padding), text, font=font, fill=255)
+
+    img.putalpha(mask)
+    return ImageTk.PhotoImage(img)
+
+
+# ========== AssistantPopup Class ==========
 class AssistantPopup:
-    def __init__(self, response_callback, push_to_talk_callback=None):
-        self.root = tk.Tk()
-        self.root.title("Nova - AI Voice Assistant")
-        # Removed overrideredirect to show title bar with close, minimize, maximize
-        self.root.attributes('-topmost', True)  # Always on top
-        self.root.configure(bg='#1e1e1e')  # Dark background
-        
-        # Screen dimensions for centering
-        screen_width = self.root.winfo_screenwidth()
-        screen_height = self.root.winfo_screenheight()
-        
-        # Set larger size to match screenshot feel
-        self.width = 800
-        self.height = 600
-        self.root.geometry(f"{self.width}x{self.height}+{(screen_width - self.width)//2}+{(screen_height - self.height)//2}")
-        
-        # Canvas for drawing the circle
-        self.canvas = Canvas(self.root, width=self.width, height=self.height, bg='#1e1e1e', highlightthickness=0)
-        self.canvas.pack(fill=tk.BOTH, expand=True)
-        
-        # Draw light cyan circle with glow effect (multiple ovals for glow)
-        center_x = self.width // 2
-        center_y = self.height // 2 - 50  # Slightly upper
-        self.radius = 100
-        for i in range(10, 0, -1):  # Glow layers
-            glow_radius = self.radius + i * 2
-            self.canvas.create_oval(center_x - glow_radius, center_y - glow_radius,
-                                    center_x + glow_radius, center_y + glow_radius,
-                                    fill='', outline='#00BFFF', width=2)  # Light blue glow
-        self.canvas.create_oval(center_x - self.radius, center_y - self.radius,
-                                center_x + self.radius, center_y + self.radius,
-                                fill='#00BFFF', outline='#00BFFF')  # Main circle
-        
-        # "NOVA" text inside circle
-        self.canvas.create_text(center_x, center_y, text="NOVA", font=("Arial", 24, "bold"), fill="white")
-        
-        # Top prompt label
-        self.prompt_label = Label(self.root, text="Say 'Hey Nova' to activate", font=("Arial", 12), bg='#1e1e1e', fg='gray')
-        self.prompt_label.place(x=center_x, y=50, anchor='center')
-        
-        # Status label
-        self.label = Label(self.root, text="Listening...", font=("Arial", 14), bg='#1e1e1e', fg='white')
-        self.label.place(x=center_x, y=center_y + self.radius + 50, anchor='center')
-        
-        # Response label (chat bubble style)
-        self.response_frame = tk.Frame(self.root, bg='#2a2a2a', bd=2)  # Dark bubble
-        self.response_frame.place(x=center_x, y=self.height - 100, anchor='center')
-        self.response_label = Label(self.response_frame, text="", font=("Arial", 12), bg='#2a2a2a', fg='white', wraplength=600, padx=10, pady=5)
-        self.response_label.pack()
+    def __init__(self, speak, response_callback, push_to_talk_callback=None):
 
-        # Push-to-talk button
-        self.p2t_button = Button(self.root, text="Push to Talk", command=self._on_push_to_talk, bg='#00BFFF', fg='white')
-        self.p2t_button.place(x=20, y=self.height - 60)
-
-        # Close button (optional, since title bar has close)
-        self.close_button = Button(self.root, text="Close", command=self.root.quit, bg='#1e1e1e', fg='white')
-        self.close_button.place(x=self.width - 100, y=20)
-        
+        self.speak = speak
         self.response_callback = response_callback
-        # optional external push-to-talk handler
         self.push_to_talk_callback = push_to_talk_callback
-        self.root.withdraw()  # Hide initially
 
-        # Animation parameters
-        self.scale = 0.1  # Start small for circle animation
-    
-    def animate_in(self):
-        if self.scale < 1.0:
-            self.scale += 0.1
-            # Redraw circle with scaling (simplified)
-            self.root.after(50, self.animate_in)
-    
-    def show(self):
-        self.scale = 0.1
-        self.root.deiconify()
-        self.animate_in()
-        self.prompt_label.config(text="Say 'Hey Nova' to activate")
-        self.response_label.config(text="Assistant: Say 'Hey Nova' to wake me up")
-    
-    def update_status(self, text):
-        self.label.config(text=text)
-        self.root.update()
-    
-    def show_response(self, response):
-        self.response_label.config(text=f"Assistant: {response}")
-        self.root.update()
-        self.response_callback(response)
-    
-    def hide(self):
-        self.root.withdraw()
-    
-    def run(self):
-        self.root.mainloop()
+        ctk.set_appearance_mode("dark")
+        ctk.set_default_color_theme("blue")
 
-    def _on_push_to_talk(self):
-        """Called when the push-to-talk button is pressed."""
-        # Visual feedback
+        self.app = ctk.CTk()
+        self.app.title("NOVA - AI Voice Assistant")
+        self.app.geometry("700x700")
+        self.app.resizable(False, False)
+        self.app.configure(fg_color="#131323")
+
+        # Start hidden
+        self.app.withdraw()
+
+        # Always on top
+        self.app.attributes("-topmost", True)
+
+        # Title
+        self.gradient_title = create_gradient_text(
+            "NOVA", font_size=100, gradient_colors=("#00b0ff", "#b388ff"), padding=30
+        )
+
+        self.title_label = ctk.CTkLabel(self.app, text="", image=self.gradient_title)
+        self.title_label.pack(pady=(50, 0))
+
+        # Subtitle
+        self.prompt_label = ctk.CTkLabel(
+            self.app,
+            text='Say "Hey Nova" or press Push-to-Talk',
+            font=("Poppins", 14),
+            text_color="#ffffff"
+        )
+        self.prompt_label.pack(pady=(10, 20))
+
+        # Status
+        self.status_label = ctk.CTkLabel(
+            self.app,
+            text="Idle",
+            font=("Poppins", 14),
+            text_color="#f1f1f1"
+        )
+        self.status_label.pack(pady=(0, 10))
+
+        # Glow canvas
+        self.canvas = Canvas(self.app, bg="#131323", highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+        self.glow_colors = ["#8a2be2", "#b388ff", "#7e57c2"]
+        self.frame = 0
+        self.animate_glow()
+
+        # Nova button
+        self.nova_button = ctk.CTkButton(
+            self.app,
+            text="NOVA",
+            width=150,
+            height=150,
+            font=("Sens Serif Bold", 30),
+            fg_color=("#9494f7", "#cb8bff"),
+            hover_color=("#c8a8ff", "#a6b1fc"),
+            bg_color="transparent",
+            command=self._on_nova_pressed
+        )
+        self.nova_button.place(relx=0.5, rely=0.55, anchor="center")
+
+        self.app.bind("<Configure>", self.on_resize)
+
+        # Response Label
+        self.response_label = ctk.CTkLabel(
+            self.app,
+            text="",
+            font=("Poppins", 14),
+            text_color="#ffffff",
+            wraplength=500,
+            corner_radius=16,
+            fg_color="#3a3a5c",
+            anchor="w",
+            justify="left",
+            padx=12,
+            pady=12
+        )
+        self.response_label.pack(pady=(0, 20))
+
+        self.prompt_alpha = 0
+        self.animate_prompt()
+
+        self._is_speaking = False
+
+    # ========== Glow =============
+    def create_rectangle(self, canvas, x1, y1, x2, y2, radius=20, color="#9d7dff", width=5):
+        canvas.create_rectangle(x1, y1, x2, y2, outline=color, width=width)
+
+    def animate_glow(self):
         try:
-            self.update_status("Listening (push-to-talk)...")
-            if callable(self.push_to_talk_callback):
-                self.push_to_talk_callback()
+            self.canvas.delete("all")
+            cw = self.canvas.winfo_width()
+            ch = self.canvas.winfo_height()
+            cx, cy = cw / 2, ch / 2
+
+            base_radius = 50
+            rings = 3
+
+            for i in range(rings):
+                phase = (self.frame - i * 10) % 60
+                pulsate = math.sin(math.radians(phase * 6)) * 30
+                radius = base_radius + pulsate + i * 60
+                color = self.glow_colors[i % len(self.glow_colors)]
+                x1, y1 = cx - radius, cy - radius
+                x2, y2 = cx + radius, cy + radius
+                self.create_rectangle(self.canvas, x1, y1, x2, y2, color=color, width=3)
+
+            self.frame += 1
+
+        except Exception:
+            pass
+
+        self.app.after(40, self.animate_glow)
+
+    # ========== Prompt Glow ==========
+    def animate_prompt(self):
+        self.prompt_alpha += 0.03
+        alpha = (math.sin(self.prompt_alpha) + 1) / 2
+        val = int(255 * alpha)
+        try:
+            self.prompt_label.configure(text_color=f"#{val:02x}{val:02x}{val:02x}")
+        except:
+            pass
+        self.app.after(80, self.animate_prompt)
+
+    # ========== Button ==========
+    def _on_nova_pressed(self):
+        if self.push_to_talk_callback:
+            self.push_to_talk_callback()
+        else:
+            self.show()
+            self.update_status("I'm listening...")
+            if self.speak:
+                self.speak("Yes, how can I help you?")
+
+    # ========== Public API ==========
+    def show(self):
+        try:
+            self.app.deiconify()
+            self.app.lift()
+            self.app.attributes("-topmost", True)
+            self.app.focus_force()
+        except:
+            pass
+
+    def hide(self):
+        try:
+            self.app.withdraw()
+        except:
+            pass
+
+    def update_status(self, text):
+        try:
+            self.status_label.configure(text=text)
+        except:
+            pass
+
+    def show_response(self, text):
+        try:
+            self.response_label.configure(text=text)
+            if self.response_callback:
+                self.response_callback(text)
+            if self.speak:
+                self._is_speaking = True
+                self.speak(text)
+                self.app.after(200, lambda: setattr(self, "_is_speaking", False))
         except Exception as e:
-            print("Push-to-talk handler error:", e)
-            self.update_status("Error starting listening")
+            print("Show response error:", e)
+
+    def on_resize(self, event):
+        self.nova_button.place(relx=0.5, rely=0.65, anchor="center")
+
+    def run(self):
+        self.app.mainloop()
